@@ -1,0 +1,41 @@
+{
+  "config": {
+    "address": "aleo1lk9yvj3cu7ga7va69a00xl5yt9sea4hj5d065ammczpqu4pmvurswjcdc5",
+    "network": "testnet",
+    "endpoint": "https://api.explorer.provable.com/v1",
+    "consensus_version": 14
+  },
+  "deployments": [
+    {
+      "program_id": "zkpay_verifier.aleo",
+      "transaction_id": "at1s9smz3ucy6l94czsukueypv8yl3tpxxzfu4cusw69aeg3cjl4yqsrtpntl",
+      "stats": {
+        "program_size_bytes": 529,
+        "max_program_size_bytes": 512000,
+        "total_variables": 75871,
+        "total_constraints": 60861,
+        "max_variables": 2097152,
+        "max_constraints": 2097152,
+        "storage_cost": 1777000,
+        "namespace_cost": 1000000,
+        "synthesis_cost": 136732,
+        "constructor_cost": 2000,
+        "priority_fee": 0,
+        "total_cost": 2915732,
+        "function_costs": [
+          {
+            "name": "issue_verify_ticket",
+            "finalize_cost": 0,
+            "storage_cost": 1932,
+            "execution_cost": 1932
+          }
+        ]
+      },
+      "broadcast": {
+        "fee_id": "au1z3c48g7dclx7hmjpdg4e4t3ugwfus0tmklua6lg8w2mwcltrj5xqq2uktc",
+        "fee_transaction_id": "at1md9cyam2c2q3swx0tch5w3wlzjy9fgyz2v0kw7gt6ez3yvtgjqrsryxxjs",
+        "confirmed": true
+      }
+    }
+  ]
+}

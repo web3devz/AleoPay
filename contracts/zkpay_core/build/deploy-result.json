@@ -1,0 +1,53 @@
+{
+  "config": {
+    "address": "aleo1lk9yvj3cu7ga7va69a00xl5yt9sea4hj5d065ammczpqu4pmvurswjcdc5",
+    "network": "testnet",
+    "endpoint": "https://api.explorer.provable.com/v1",
+    "consensus_version": 14
+  },
+  "deployments": [
+    {
+      "program_id": "zkpay_core_v2.aleo",
+      "transaction_id": "at1suspe2crtsy6eg9ml9s2s3c98ggcplk57mf5vwgm2y3wewuamygqc60jxv",
+      "stats": {
+        "program_size_bytes": 1978,
+        "max_program_size_bytes": 512000,
+        "total_variables": 290917,
+        "total_constraints": 236059,
+        "max_variables": 2097152,
+        "max_constraints": 2097152,
+        "storage_cost": 5356000,
+        "namespace_cost": 1000000,
+        "synthesis_cost": 526976,
+        "constructor_cost": 2000,
+        "priority_fee": 0,
+        "total_cost": 6884976,
+        "function_costs": [
+          {
+            "name": "settle_invoice",
+            "finalize_cost": 0,
+            "storage_cost": 1939,
+            "execution_cost": 1939
+          },
+          {
+            "name": "run_payroll_3",
+            "finalize_cost": 0,
+            "storage_cost": 2937,
+            "execution_cost": 2937
+          },
+          {
+            "name": "issue_support_proof",
+            "finalize_cost": 0,
+            "storage_cost": 1931,
+            "execution_cost": 1931
+          }
+        ]
+      },
+      "broadcast": {
+        "fee_id": "au168gd9mt5a6cdrzy7yhemfzqsahcfqtkdrflrg0jsf32t0m904ugqry05rc",
+        "fee_transaction_id": "at1enwrr34qc254chg63v7q2m5hwnfkveh4jeuuspz595zugn9c2vgse5vvh3",
+        "confirmed": true
+      }
+    }
+  ]
+}

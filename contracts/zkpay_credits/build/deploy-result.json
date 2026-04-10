@@ -1,0 +1,41 @@
+{
+  "config": {
+    "address": "aleo1lk9yvj3cu7ga7va69a00xl5yt9sea4hj5d065ammczpqu4pmvurswjcdc5",
+    "network": "testnet",
+    "endpoint": "https://api.explorer.provable.com/v1",
+    "consensus_version": 14
+  },
+  "deployments": [
+    {
+      "program_id": "zkpay_credits.aleo",
+      "transaction_id": "at1umphfht9rjc5zrkvj9l232tzvc0apykagx96e49uystah4jexcrsfrn904",
+      "stats": {
+        "program_size_bytes": 595,
+        "max_program_size_bytes": 512000,
+        "total_variables": 78593,
+        "total_constraints": 63913,
+        "max_variables": 2097152,
+        "max_constraints": 2097152,
+        "storage_cost": 1803000,
+        "namespace_cost": 1000000,
+        "synthesis_cost": 142506,
+        "constructor_cost": 2000,
+        "priority_fee": 0,
+        "total_cost": 2947506,
+        "function_costs": [
+          {
+            "name": "settle_credits",
+            "finalize_cost": 0,
+            "storage_cost": 1935,
+            "execution_cost": 1935
+          }
+        ]
+      },
+      "broadcast": {
+        "fee_id": "au124zy4mcjkrrfza8gy0kglve4v9pk9rwf2a8wy4etkpvcrgzqyu9qwp7rm8",
+        "fee_transaction_id": "at1mgl2vru9s9xaes5pr2ue383ucccjjlzwe4xjmv8s3n0kuu335u8q33ea3l",
+        "confirmed": true
+      }
+    }
+  ]
+}
