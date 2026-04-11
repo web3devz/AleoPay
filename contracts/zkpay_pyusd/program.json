@@ -1,0 +1,9 @@
+{
+  "program": "zkpay_pyusd.aleo",
+  "version": "0.1.0",
+  "description": "PYUSD settlement rail for AleoPay",
+  "license": "MIT",
+  "leo": "4.0.0",
+  "dependencies": null,
+  "dev_dependencies": null
+}

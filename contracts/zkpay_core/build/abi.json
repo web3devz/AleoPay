@@ -1,7 +1,91 @@
 {
   "program": "zkpay_core_v2.aleo",
-  "structs": [],
+  "structs": [
+    {
+      "path": [
+        "PayrollLine"
+      ],
+      "fields": [
+        {
+          "name": "employee",
+          "ty": {
+            "Primitive": "Address"
+          }
+        },
+        {
+          "name": "amount",
+          "ty": {
+            "Primitive": {
+              "UInt": "U64"
+            }
+          }
+        }
+      ]
+    }
+  ],
   "records": [
+    {
+      "path": [
+        "InvoiceIntent"
+      ],
+      "fields": [
+        {
+          "name": "owner",
+          "ty": {
+            "Primitive": "Address"
+          },
+          "mode": "None"
+        },
+        {
+          "name": "invoice_id",
+          "ty": {
+            "Primitive": "Field"
+          },
+          "mode": "None"
+        },
+        {
+          "name": "merchant",
+          "ty": {
+            "Primitive": "Address"
+          },
+          "mode": "None"
+        },
+        {
+          "name": "payer",
+          "ty": {
+            "Primitive": "Address"
+          },
+          "mode": "None"
+        },
+        {
+          "name": "amount",
+          "ty": {
+            "Primitive": {
+              "UInt": "U64"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "name": "due_at",
+          "ty": {
+            "Primitive": {
+              "UInt": "U32"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "name": "created_at",
+          "ty": {
+            "Primitive": {
+              "UInt": "U32"
+            }
+          },
+          "mode": "None"
+        }
+      ]
+    },
     {
       "path": [
         "InvoiceReceipt"
@@ -149,6 +233,127 @@
   "mappings": [],
   "storage_variables": [],
   "functions": [
+    {
+      "name": "create_invoice",
+      "is_final": false,
+      "inputs": [
+        {
+          "name": "invoice_id",
+          "ty": {
+            "Plaintext": {
+              "Primitive": "Field"
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "merchant",
+          "ty": {
+            "Plaintext": {
+              "Primitive": "Address"
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "payer",
+          "ty": {
+            "Plaintext": {
+              "Primitive": "Address"
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "amount",
+          "ty": {
+            "Plaintext": {
+              "Primitive": {
+                "UInt": "U64"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "due_at",
+          "ty": {
+            "Plaintext": {
+              "Primitive": {
+                "UInt": "U32"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "created_at",
+          "ty": {
+            "Plaintext": {
+              "Primitive": {
+                "UInt": "U32"
+              }
+            }
+          },
+          "mode": "Public"
+        }
+      ],
+      "outputs": [
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "InvoiceIntent"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        }
+      ]
+    },
+    {
+      "name": "pay_invoice",
+      "is_final": false,
+      "inputs": [
+        {
+          "name": "invoice",
+          "ty": {
+            "Record": {
+              "path": [
+                "InvoiceIntent"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "name": "paid_at",
+          "ty": {
+            "Plaintext": {
+              "Primitive": {
+                "UInt": "U32"
+              }
+            }
+          },
+          "mode": "Public"
+        }
+      ],
+      "outputs": [
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "InvoiceReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        }
+      ]
+    },
     {
       "name": "settle_invoice",
       "is_final": false,
@@ -312,6 +517,293 @@
         }
       ],
       "outputs": [
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        }
+      ]
+    },
+    {
+      "name": "run_payroll_10",
+      "is_final": false,
+      "inputs": [
+        {
+          "name": "payroll_id",
+          "ty": {
+            "Plaintext": {
+              "Primitive": "Field"
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "employer",
+          "ty": {
+            "Plaintext": {
+              "Primitive": "Address"
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "paid_at",
+          "ty": {
+            "Plaintext": {
+              "Primitive": {
+                "UInt": "U32"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_1",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_2",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_3",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_4",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_5",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_6",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_7",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_8",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_9",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        },
+        {
+          "name": "line_10",
+          "ty": {
+            "Plaintext": {
+              "Struct": {
+                "path": [
+                  "PayrollLine"
+                ],
+                "program": "zkpay_core_v2.aleo"
+              }
+            }
+          },
+          "mode": "Public"
+        }
+      ],
+      "outputs": [
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
+        {
+          "ty": {
+            "Record": {
+              "path": [
+                "PayrollReceipt"
+              ],
+              "program": "zkpay_core_v2.aleo"
+            }
+          },
+          "mode": "None"
+        },
         {
           "ty": {
             "Record": {
