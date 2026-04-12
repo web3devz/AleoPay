@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { explorerTxUrl } from '../services/explorer';
+import { copyText } from '../utils/clipboard';
 
 export default function TxHistoryPanel({ history, onRefresh }) {
   const [filter, setFilter] = useState('all');
+  const [expanded, setExpanded] = useState(null);
 
   const filtered = useMemo(() => {
     if (filter === 'all') return history;
@@ -17,6 +19,10 @@ export default function TxHistoryPanel({ history, onRefresh }) {
     a.download = 'aleopay-tx-history.json';
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function onCopy(v) {
+    await copyText(v || '');
   }
 
   return (
@@ -47,23 +53,40 @@ export default function TxHistoryPanel({ history, onRefresh }) {
                 <th>Status</th>
                 <th>Time</th>
                 <th>TX</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((h, idx) => (
-                <tr key={`${h.at}-${idx}`}>
-                  <td>{h.action}</td>
-                  <td>{h.status}</td>
-                  <td>{new Date(h.at).toLocaleString()}</td>
-                  <td>
-                    {h.tx ? (
-                      <a href={explorerTxUrl(h.tx)} target="_blank" rel="noreferrer">view</a>
-                    ) : (
-                      <small>n/a</small>
+              {filtered.map((h, idx) => {
+                const rowId = `${h.at}-${idx}`;
+                const isOpen = expanded === rowId;
+                return (
+                  <tbody key={rowId}>
+                    <tr>
+                      <td>{h.action}</td>
+                      <td>{h.status}</td>
+                      <td>{new Date(h.at).toLocaleString()}</td>
+                      <td>{h.tx ? <a href={explorerTxUrl(h.tx)} target="_blank" rel="noreferrer">view</a> : <small>n/a</small>}</td>
+                      <td>
+                        <button className="btn" onClick={() => setExpanded(isOpen ? null : rowId)}>{isOpen ? 'Hide' : 'Details'}</button>
+                        {h.tx && <button className="btn" onClick={() => onCopy(h.tx)} style={{ marginLeft: 6 }}>Copy TX</button>}
+                      </td>
+                    </tr>
+                    {isOpen && (
+                      <tr>
+                        <td colSpan={5}>
+                          <div className="details-box">
+                            <small><strong>Action:</strong> {h.action}</small><br />
+                            <small><strong>Status:</strong> {h.status}</small><br />
+                            <small><strong>Timestamp:</strong> {new Date(h.at).toISOString()}</small><br />
+                            <small><strong>TX:</strong> {h.tx || 'N/A'}</small>
+                          </div>
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                </tr>
-              ))}
+                  </tbody>
+                );
+              })}
             </tbody>
           </table>
         </div>

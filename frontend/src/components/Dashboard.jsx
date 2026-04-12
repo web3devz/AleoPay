@@ -5,6 +5,7 @@ import { explorerTxUrl } from '../services/explorer';
 import { config } from '../config';
 import Toast from './Toast';
 import TxHistoryPanel from './TxHistoryPanel';
+import EvidencePanel from './EvidencePanel';
 import InputField from './forms/InputField';
 import AddressField from './forms/AddressField';
 import FeeField from './forms/FeeField';
@@ -261,6 +262,7 @@ export default function Dashboard() {
 
       {hasPending && <small>Auto-refresh active for pending transactions...</small>}
       <TxHistoryPanel history={history} onRefresh={refreshStatuses} />
+      <EvidencePanel history={history} />
     </section>
   );
 }
