@@ -1,3 +1,4 @@
+import React from 'react';
 import { WalletMultiButton } from '@provablehq/aleo-wallet-adaptor-react-ui';
 import { useWallet } from '@provablehq/aleo-wallet-adaptor-react';
 

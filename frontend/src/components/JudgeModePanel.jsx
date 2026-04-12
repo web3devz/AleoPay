@@ -1,3 +1,4 @@
+import React from 'react';
 const keyTxs = [
   'at1suspe2crtsy6eg9ml9s2s3c98ggcplk57mf5vwgm2y3wewuamygqc60jxv',
   'at1umphfht9rjc5zrkvj9l232tzvc0apykagx96e49uystah4jexcrsfrn904',

@@ -1,3 +1,4 @@
+import React from 'react';
 export default function QAOverlay({ open, onClose }) {
   if (!open) return null;
   return (

@@ -1,3 +1,4 @@
+import React from 'react';
 import { useMemo, useState } from 'react';
 import { explorerTxUrl } from '../services/explorer';
 import { copyText } from '../utils/clipboard';

@@ -1,3 +1,4 @@
+import React from 'react';
 export default function EvidencePanel({ history }) {
   const accepted = history.filter((h) => (h.status || '').toLowerCase() === 'accepted');
 

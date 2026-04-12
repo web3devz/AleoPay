@@ -1,3 +1,4 @@
+import React from 'react';
 export default function PresentationModeBar({ enabled, onToggle }) {
   return (
     <div className="presentation-bar card" style={{ marginBottom: 14 }}>

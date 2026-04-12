@@ -1,3 +1,4 @@
+import React from 'react';
 export default function InputField({ label, value, onChange, placeholder, readOnly = false, type = 'text' }) {
   return (
     <label className="field">

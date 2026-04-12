@@ -1,3 +1,4 @@
+import React from 'react';
 export default function SubmissionPanel() {
   const checklist = [
     'Live app link works in incognito',
