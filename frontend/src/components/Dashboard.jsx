@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useWallet } from '@provablehq/aleo-wallet-adaptor-react';
 import { Network } from '@provablehq/aleo-types';
 import { explorerTxUrl } from '../services/explorer';
 import { config } from '../config';
 import Toast from './Toast';
+import TxHistoryPanel from './TxHistoryPanel';
 import InputField from './forms/InputField';
 import AddressField from './forms/AddressField';
 import FeeField from './forms/FeeField';
+import { useTxHistory } from '../hooks/useTxHistory';
 import { isAleoAddress, isFieldInt, isPositiveInt, parsePayrollLines } from '../utils/validation';
-
-const HISTORY_KEY = 'aleopay.tx.history.v1';
 
 const railMap = {
   credits: { program: 'zkpay_credits.aleo', fn: 'settle_credits', suffix: 'u64' },
@@ -43,20 +43,7 @@ export default function Dashboard() {
 
   const [state, setState] = useState({ loading: false, tempTx: '', finalTx: '', status: '', error: '' });
   const [toast, setToast] = useState({ type: 'info', message: '' });
-  const [history, setHistory] = useState([]);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(HISTORY_KEY);
-      if (raw) setHistory(JSON.parse(raw));
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
-  }, [history]);
+  const { history, append: appendHistory, refreshStatuses } = useTxHistory();
 
   const netLabel = String(network || '').toLowerCase();
   const networkMismatch = connected && netLabel && !netLabel.includes(targetNetwork);
@@ -76,10 +63,6 @@ export default function Dashboard() {
       return false;
     }
     return true;
-  }
-
-  function appendHistory(entry) {
-    setHistory((prev) => [{ at: Date.now(), ...entry }, ...prev].slice(0, 20));
   }
 
   async function runTx(action, options) {
@@ -276,15 +259,7 @@ export default function Dashboard() {
         {state.error && <p style={{ color: '#ff9fb0' }}>{state.error}</p>}
       </article>
 
-      <article className="card" style={{ marginTop: 14 }}>
-        <h3>Recent Transactions (local)</h3>
-        {history.length === 0 ? <small>No history yet</small> : history.map((h, idx) => (
-          <div key={`${h.at}-${idx}`} className="tx-row">
-            <strong>{h.action} • {h.status}</strong>
-            {h.tx ? <a href={explorerTxUrl(h.tx)} target="_blank" rel="noreferrer">{h.tx}</a> : <small>{new Date(h.at).toLocaleString()}</small>}
-          </div>
-        ))}
-      </article>
+      <TxHistoryPanel history={history} onRefresh={refreshStatuses} />
     </section>
   );
 }
