@@ -13,8 +13,19 @@ const deployed = [
   ['zkpay_pyusd', 'at1zcptzgr72qn636endda2xdgapnnv88gp8vgrvckj6jlkj539vgxq8fv3s4']
 ];
 
+const railMap = {
+  credits: { program: 'zkpay_credits.aleo', fn: 'settle_credits', suffix: 'u64' },
+  usdcx: { program: 'zkpay_usdcx.aleo', fn: 'settle_usdcx', suffix: 'u128' },
+  usad: { program: 'zkpay_usad.aleo', fn: 'settle_usad', suffix: 'u128' },
+  usdt: { program: 'zkpay_usdt.aleo', fn: 'settle_usdt', suffix: 'u128' },
+  eurc: { program: 'zkpay_eurc.aleo', fn: 'settle_eurc', suffix: 'u128' },
+  pyusd: { program: 'zkpay_pyusd.aleo', fn: 'settle_pyusd', suffix: 'u128' }
+};
+
 export default function Dashboard() {
-  const { connected, executeTransaction, transactionStatus } = useWallet();
+  const { connected, address, executeTransaction, transactionStatus } = useWallet();
+  const merchant = address || 'aleo1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq3ljyzc';
+
   const [payer, setPayer] = useState('');
   const [amount, setAmount] = useState('100');
   const [dueAt, setDueAt] = useState('2000000000');
@@ -23,9 +34,22 @@ export default function Dashboard() {
   const [proofCode, setProofCode] = useState('123456');
 
   const [payrollRaw, setPayrollRaw] = useState('');
+
+  const [rail, setRail] = useState('credits');
+  const [railPayer, setRailPayer] = useState('');
+  const [railAmount, setRailAmount] = useState('50');
+
+  const [feeCreate, setFeeCreate] = useState('300000');
+  const [feePayroll, setFeePayroll] = useState('500000');
+  const [feeProof, setFeeProof] = useState('250000');
+  const [feeRail, setFeeRail] = useState('250000');
+  const [privateFee, setPrivateFee] = useState(false);
+
   const [state, setState] = useState({ loading: false, tempTx: '', finalTx: '', status: '', error: '' });
 
-  const nowU32 = useMemo(() => `${Math.floor(Date.now() / 1000)}u32`, []);
+  function nowU32() {
+    return `${Math.floor(Date.now() / 1000)}u32`;
+  }
 
   async function runTx(options) {
     try {
@@ -33,7 +57,7 @@ export default function Dashboard() {
       const res = await executeTransaction(options);
       const temp = res?.transactionId || '';
       setState((s) => ({ ...s, tempTx: temp, status: 'Pending...' }));
-      if (!temp) return;
+      if (!temp) return setState((s) => ({ ...s, loading: false, status: 'submitted' }));
 
       let i = 0;
       while (i < 20) {
@@ -62,43 +86,38 @@ export default function Dashboard() {
     return `${Math.floor(Math.random() * 10 ** 9)}field`;
   }
 
+  function mustConnected() {
+    if (!connected) {
+      setState((s) => ({ ...s, error: 'Connect wallet first.' }));
+      return false;
+    }
+    return true;
+  }
+
   async function onCreateInvoice() {
-    if (!connected) return setState((s) => ({ ...s, error: 'Connect wallet first.' }));
+    if (!mustConnected()) return;
     await runTx({
       program: config.programs.core,
       function: 'create_invoice',
-      inputs: [
-        randomField(),
-        'aleo1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq3ljyzc',
-        payer,
-        `${amount}u64`,
-        `${dueAt}u32`,
-        nowU32
-      ],
-      fee: 300000,
-      privateFee: false
+      inputs: [randomField(), merchant, payer, `${amount}u64`, `${dueAt}u32`, nowU32()],
+      fee: Number(feeCreate),
+      privateFee
     });
   }
 
   async function onIssueProof() {
-    if (!connected) return setState((s) => ({ ...s, error: 'Connect wallet first.' }));
+    if (!mustConnected()) return;
     await runTx({
       program: config.programs.core,
       function: 'issue_support_proof',
-      inputs: [
-        randomField(),
-        'aleo1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq3ljyzc',
-        proofVerifier,
-        `${proofCode}field`,
-        nowU32
-      ],
-      fee: 250000,
-      privateFee: false
+      inputs: [randomField(), merchant, proofVerifier, `${proofCode}field`, nowU32()],
+      fee: Number(feeProof),
+      privateFee
     });
   }
 
   async function onRunPayroll10() {
-    if (!connected) return setState((s) => ({ ...s, error: 'Connect wallet first.' }));
+    if (!mustConnected()) return;
     const lines = payrollRaw
       .split('\n')
       .map((x) => x.trim())
@@ -117,9 +136,23 @@ export default function Dashboard() {
     await runTx({
       program: config.programs.core,
       function: 'run_payroll_10',
-      inputs: [randomField(), 'aleo1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq3ljyzc', nowU32, ...lines],
-      fee: 500000,
-      privateFee: false
+      inputs: [randomField(), merchant, nowU32(), ...lines],
+      fee: Number(feePayroll),
+      privateFee
+    });
+  }
+
+  async function onSettleRail() {
+    if (!mustConnected()) return;
+    const selected = railMap[rail];
+    if (!selected) return;
+
+    await runTx({
+      program: selected.program,
+      function: selected.fn,
+      inputs: [randomField(), merchant, railPayer, `${railAmount}${selected.suffix}`, nowU32()],
+      fee: Number(feeRail),
+      privateFee
     });
   }
 
@@ -129,30 +162,59 @@ export default function Dashboard() {
       <div className="grid">
         <article className="card">
           <h3>Create Invoice</h3>
+          <input value={merchant} readOnly />
           <input placeholder="Payer address (aleo1...)" value={payer} onChange={(e) => setPayer(e.target.value)} />
           <input placeholder="Amount (u64)" value={amount} onChange={(e) => setAmount(e.target.value)} />
           <input placeholder="Due timestamp (u32)" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+          <input placeholder="Fee (microcredits)" value={feeCreate} onChange={(e) => setFeeCreate(e.target.value)} />
           <button className="btn primary" onClick={onCreateInvoice} disabled={state.loading}>Execute create_invoice</button>
         </article>
 
         <article className="card">
           <h3>Payroll Batch (10)</h3>
+          <input value={merchant} readOnly />
           <textarea
             placeholder="aleo1...,100\naleo1...,120\n... (10 rows)"
             rows="6"
             value={payrollRaw}
             onChange={(e) => setPayrollRaw(e.target.value)}
           />
+          <input placeholder="Fee (microcredits)" value={feePayroll} onChange={(e) => setFeePayroll(e.target.value)} />
           <button className="btn primary" onClick={onRunPayroll10} disabled={state.loading}>Execute run_payroll_10</button>
         </article>
 
         <article className="card">
           <h3>Issue Support Proof</h3>
+          <input value={merchant} readOnly />
           <input placeholder="Verifier address (aleo1...)" value={proofVerifier} onChange={(e) => setProofVerifier(e.target.value)} />
           <input placeholder="Proof code (field int)" value={proofCode} onChange={(e) => setProofCode(e.target.value)} />
+          <input placeholder="Fee (microcredits)" value={feeProof} onChange={(e) => setFeeProof(e.target.value)} />
           <button className="btn primary" onClick={onIssueProof} disabled={state.loading}>Execute issue_support_proof</button>
         </article>
       </div>
+
+      <article className="card" style={{ marginTop: 14 }}>
+        <h3>Token Rails Settlement</h3>
+        <div className="row">
+          {Object.keys(railMap).map((k) => (
+            <button key={k} className={`btn ${rail === k ? 'primary' : ''}`} onClick={() => setRail(k)}>{k.toUpperCase()}</button>
+          ))}
+        </div>
+        <div className="grid" style={{ gridTemplateColumns: '1fr 1fr 1fr', marginTop: 10 }}>
+          <input value={merchant} readOnly />
+          <input placeholder="Payer address" value={railPayer} onChange={(e) => setRailPayer(e.target.value)} />
+          <input placeholder={`Amount (${railMap[rail].suffix})`} value={railAmount} onChange={(e) => setRailAmount(e.target.value)} />
+        </div>
+        <div className="row" style={{ marginTop: 10 }}>
+          <input style={{ maxWidth: 240 }} placeholder="Fee (microcredits)" value={feeRail} onChange={(e) => setFeeRail(e.target.value)} />
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input type="checkbox" checked={privateFee} onChange={(e) => setPrivateFee(e.target.checked)} /> private fee
+          </label>
+          <button className="btn primary" onClick={onSettleRail} disabled={state.loading}>
+            Execute {railMap[rail].fn}
+          </button>
+        </div>
+      </article>
 
       <article className="card" style={{ marginTop: 14 }}>
         <h3>Transaction Status</h3>
