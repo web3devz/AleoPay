@@ -8,7 +8,9 @@ h1{font-size:clamp(1.8rem,4vw,3rem);margin:10px 0}.sub{color:var(--muted)}
 .panel,.card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--bd);border-radius:16px;padding:16px}
 .btn{padding:10px 14px;border-radius:12px;border:1px solid var(--bd);background:transparent;color:var(--text);cursor:pointer}.btn.primary{border:0;background:linear-gradient(120deg,var(--pri),#5688ff)}.btn.ghost{background:rgba(255,255,255,.04)}
 .row{display:flex;gap:10px;margin-top:14px}.section{padding:20px 0 60px}.grid{display:grid;gap:14px;grid-template-columns:repeat(3,1fr)}
-input,textarea{width:100%;margin:6px 0;padding:10px;border-radius:10px;border:1px solid var(--bd);background:#0d152b;color:var(--text)}
+input,textarea,select{width:100%;margin:6px 0;padding:10px;border-radius:10px;border:1px solid var(--bd);background:#0d152b;color:var(--text)}
+.field{display:flex;flex-direction:column;gap:2px}.field span{font-size:.82rem;color:var(--muted)}
+.field-inline{display:flex;align-items:center;gap:8px;color:var(--muted)}
 .tx-row{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px dashed var(--bd)}
 .tx-row a{color:#9dc3ff;text-decoration:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;word-break:break-all}
 .wallet-bar{display:flex;align-items:center;justify-content:space-between;gap:14px}

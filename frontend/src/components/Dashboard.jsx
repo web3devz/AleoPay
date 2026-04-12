@@ -1,19 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useWallet } from '@provablehq/aleo-wallet-adaptor-react';
+import { Network } from '@provablehq/aleo-types';
 import { explorerTxUrl } from '../services/explorer';
 import { config } from '../config';
 import Toast from './Toast';
+import InputField from './forms/InputField';
+import AddressField from './forms/AddressField';
+import FeeField from './forms/FeeField';
 import { isAleoAddress, isFieldInt, isPositiveInt, parsePayrollLines } from '../utils/validation';
 
-const deployed = [
-  ['zkpay_core_v2', 'at1suspe2crtsy6eg9ml9s2s3c98ggcplk57mf5vwgm2y3wewuamygqc60jxv'],
-  ['zkpay_credits', 'at1umphfht9rjc5zrkvj9l232tzvc0apykagx96e49uystah4jexcrsfrn904'],
-  ['zkpay_usdcx', 'at1pqw5raqk7q4xxvnxgxme9z5f6rheg3ssmy5f3kal555xwf8xrgzqrm8l8t'],
-  ['zkpay_usad', 'at153852md5v52uwuw82spjflv0geusfjzzw6a2x9z6th55zxh4fgrqlgs2us'],
-  ['zkpay_usdt', 'at10n3k2s3hfse4m6jesh4r8j6fg2jgd8gl8kn7qah4qhpgkn5zjuys0c2kge'],
-  ['zkpay_eurc', 'at1p4yjhwprn5knjtc30s6dnt2wxlxu6pj7dv0mnewmt73p0ycfdu8smc7ldv'],
-  ['zkpay_pyusd', 'at1zcptzgr72qn636endda2xdgapnnv88gp8vgrvckj6jlkj539vgxq8fv3s4']
-];
+const HISTORY_KEY = 'aleopay.tx.history.v1';
 
 const railMap = {
   credits: { program: 'zkpay_credits.aleo', fn: 'settle_credits', suffix: 'u64' },
@@ -25,16 +21,15 @@ const railMap = {
 };
 
 export default function Dashboard() {
-  const { connected, address, executeTransaction, transactionStatus } = useWallet();
+  const { connected, address, network, switchNetwork, executeTransaction, transactionStatus } = useWallet();
   const merchant = address || 'aleo1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq3ljyzc';
 
+  const [targetNetwork, setTargetNetwork] = useState((config.network || 'testnet').toLowerCase());
   const [payer, setPayer] = useState('');
   const [amount, setAmount] = useState('100');
   const [dueAt, setDueAt] = useState('2000000000');
-
   const [proofVerifier, setProofVerifier] = useState('');
   const [proofCode, setProofCode] = useState('123456');
-
   const [payrollRaw, setPayrollRaw] = useState('');
   const [rail, setRail] = useState('credits');
   const [railPayer, setRailPayer] = useState('');
@@ -48,32 +43,54 @@ export default function Dashboard() {
 
   const [state, setState] = useState({ loading: false, tempTx: '', finalTx: '', status: '', error: '' });
   const [toast, setToast] = useState({ type: 'info', message: '' });
+  const [history, setHistory] = useState([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (raw) setHistory(JSON.parse(raw));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
+  }, [history]);
+
+  const netLabel = String(network || '').toLowerCase();
+  const networkMismatch = connected && netLabel && !netLabel.includes(targetNetwork);
 
   function nowU32() { return `${Math.floor(Date.now() / 1000)}u32`; }
   function randomField() { return `${Math.floor(Math.random() * 10 ** 9)}field`; }
   function setError(msg) { setState((s) => ({ ...s, error: msg })); setToast({ type: 'error', message: msg }); }
   function setSuccess(msg) { setToast({ type: 'success', message: msg }); }
 
-  function validateFee(v) {
-    return isPositiveInt(v);
-  }
-
   function validateConnected() {
     if (!connected) {
       setError('Connect wallet first.');
       return false;
     }
+    if (networkMismatch) {
+      setError(`Wallet network mismatch. Expected ${targetNetwork}.`);
+      return false;
+    }
     return true;
   }
 
-  async function runTx(options) {
+  function appendHistory(entry) {
+    setHistory((prev) => [{ at: Date.now(), ...entry }, ...prev].slice(0, 20));
+  }
+
+  async function runTx(action, options) {
     try {
       setState({ loading: true, tempTx: '', finalTx: '', status: 'Submitting...', error: '' });
-      setToast({ type: 'info', message: 'Submitting transaction...' });
+      setToast({ type: 'info', message: `Submitting ${action}...` });
       const res = await executeTransaction(options);
       const temp = res?.transactionId || '';
       setState((s) => ({ ...s, tempTx: temp, status: 'Pending...' }));
       if (!temp) {
+        appendHistory({ action, status: 'submitted', tx: '' });
         setState((s) => ({ ...s, loading: false, status: 'submitted' }));
         return;
       }
@@ -84,17 +101,30 @@ export default function Dashboard() {
         if (stName !== 'pending') {
           const finalTx = st?.transactionId || '';
           setState((s) => ({ ...s, loading: false, status: stName, finalTx, error: st?.error || '' }));
-          if (stName === 'accepted') setSuccess('Transaction accepted ✅');
-          else setError(st?.error || `Transaction ${stName}`);
+          appendHistory({ action, status: stName, tx: finalTx || temp });
+          if (stName === 'accepted') setSuccess(`${action} accepted ✅`);
+          else setError(st?.error || `${action} ${stName}`);
           return;
         }
         await new Promise((r) => setTimeout(r, 1200));
       }
+      appendHistory({ action, status: 'pending-timeout', tx: temp });
       setState((s) => ({ ...s, loading: false, status: 'pending-timeout' }));
-      setToast({ type: 'info', message: 'Still pending. Check again in explorer.' });
+      setToast({ type: 'info', message: 'Still pending. Check explorer.' });
     } catch (e) {
       setState({ loading: false, tempTx: '', finalTx: '', status: 'failed', error: e?.message || 'Transaction failed' });
+      appendHistory({ action, status: 'failed', tx: '', error: e?.message || 'Transaction failed' });
       setError(e?.message || 'Transaction failed');
+    }
+  }
+
+  async function onSwitchNetwork() {
+    try {
+      if (!switchNetwork) return setError('Wallet does not support switchNetwork. Switch manually in wallet.');
+      await switchNetwork(targetNetwork === 'mainnet' ? Network.MAINNET : Network.TESTNET);
+      setSuccess(`Switched network request sent: ${targetNetwork}`);
+    } catch (e) {
+      setError(e?.message || 'Failed to switch network');
     }
   }
 
@@ -102,9 +132,9 @@ export default function Dashboard() {
     if (!validateConnected()) return;
     if (!isAleoAddress(payer)) return setError('Invalid payer address');
     if (!isPositiveInt(amount) || !isPositiveInt(dueAt)) return setError('Amount and due time must be positive integers');
-    if (!validateFee(feeCreate)) return setError('Invalid create fee');
+    if (!isPositiveInt(feeCreate)) return setError('Invalid create fee');
 
-    await runTx({
+    await runTx('create_invoice', {
       program: config.programs.core,
       function: 'create_invoice',
       inputs: [randomField(), merchant, payer, `${amount}u64`, `${dueAt}u32`, nowU32()],
@@ -117,9 +147,9 @@ export default function Dashboard() {
     if (!validateConnected()) return;
     if (!isAleoAddress(proofVerifier)) return setError('Invalid verifier address');
     if (!isFieldInt(proofCode)) return setError('Proof code must be integer field');
-    if (!validateFee(feeProof)) return setError('Invalid proof fee');
+    if (!isPositiveInt(feeProof)) return setError('Invalid proof fee');
 
-    await runTx({
+    await runTx('issue_support_proof', {
       program: config.programs.core,
       function: 'issue_support_proof',
       inputs: [randomField(), merchant, proofVerifier, `${proofCode}field`, nowU32()],
@@ -130,7 +160,7 @@ export default function Dashboard() {
 
   async function onRunPayroll10() {
     if (!validateConnected()) return;
-    if (!validateFee(feePayroll)) return setError('Invalid payroll fee');
+    if (!isPositiveInt(feePayroll)) return setError('Invalid payroll fee');
 
     const lines = parsePayrollLines(payrollRaw);
     if (lines.length !== 10) return setError('Provide exactly 10 payroll lines as: address,amount');
@@ -138,15 +168,10 @@ export default function Dashboard() {
       return setError('Each payroll line must be valid: aleo1...,amount');
     }
 
-    await runTx({
+    await runTx('run_payroll_10', {
       program: config.programs.core,
       function: 'run_payroll_10',
-      inputs: [
-        randomField(),
-        merchant,
-        nowU32(),
-        ...lines.map((x) => `{ employee: ${x.employee}, amount: ${x.amount}u64 }`)
-      ],
+      inputs: [randomField(), merchant, nowU32(), ...lines.map((x) => `{ employee: ${x.employee}, amount: ${x.amount}u64 }`)],
       fee: Number(feePayroll),
       privateFee
     });
@@ -158,9 +183,9 @@ export default function Dashboard() {
     if (!selected) return;
     if (!isAleoAddress(railPayer)) return setError('Invalid rail payer address');
     if (!isPositiveInt(railAmount)) return setError('Rail amount must be positive integer');
-    if (!validateFee(feeRail)) return setError('Invalid rail fee');
+    if (!isPositiveInt(feeRail)) return setError('Invalid rail fee');
 
-    await runTx({
+    await runTx(selected.fn, {
       program: selected.program,
       function: selected.fn,
       inputs: [randomField(), merchant, railPayer, `${railAmount}${selected.suffix}`, nowU32()],
@@ -172,38 +197,52 @@ export default function Dashboard() {
   return (
     <section className="container section" id="dashboard">
       <Toast type={toast.type} message={toast.message} />
-      <h2>Operations Dashboard (Phase 3)</h2>
+      <h2>Operations Dashboard (Phase 4)</h2>
+
+      <article className="card" style={{ marginBottom: 14 }}>
+        <h3>Network Guardrails</h3>
+        <div className="row">
+          <label className="field-inline">
+            Target Network
+            <select value={targetNetwork} onChange={(e) => setTargetNetwork(e.target.value)}>
+              <option value="testnet">testnet</option>
+              <option value="mainnet">mainnet</option>
+            </select>
+          </label>
+          <button className="btn" onClick={onSwitchNetwork}>Switch Wallet Network</button>
+          <small>Wallet: {String(network || 'unknown')}</small>
+          {networkMismatch && <small style={{ color: '#ff9fb0' }}>Mismatch</small>}
+        </div>
+      </article>
 
       <div className="grid">
         <article className="card">
           <h3>Create Invoice</h3>
-          <input value={merchant} readOnly />
-          <input placeholder="Payer address (aleo1...)" value={payer} onChange={(e) => setPayer(e.target.value)} />
-          <input placeholder="Amount (u64)" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <input placeholder="Due timestamp (u32)" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
-          <input placeholder="Fee (microcredits)" value={feeCreate} onChange={(e) => setFeeCreate(e.target.value)} />
+          <InputField label="Merchant (wallet)" value={merchant} readOnly />
+          <AddressField label="Payer" value={payer} onChange={(e) => setPayer(e.target.value)} />
+          <InputField label="Amount (u64)" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <InputField label="Due timestamp (u32)" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+          <FeeField value={feeCreate} onChange={(e) => setFeeCreate(e.target.value)} />
           <button className="btn primary" onClick={onCreateInvoice} disabled={state.loading}>Execute create_invoice</button>
         </article>
 
         <article className="card">
           <h3>Payroll Batch (10)</h3>
-          <input value={merchant} readOnly />
-          <textarea
-            placeholder="aleo1...,100\naleo1...,120\n... (10 rows)"
-            rows="6"
-            value={payrollRaw}
-            onChange={(e) => setPayrollRaw(e.target.value)}
-          />
-          <input placeholder="Fee (microcredits)" value={feePayroll} onChange={(e) => setFeePayroll(e.target.value)} />
+          <InputField label="Merchant (wallet)" value={merchant} readOnly />
+          <label className="field">
+            <span>CSV lines (address,amount)</span>
+            <textarea rows="6" value={payrollRaw} onChange={(e) => setPayrollRaw(e.target.value)} placeholder="aleo1...,100" />
+          </label>
+          <FeeField value={feePayroll} onChange={(e) => setFeePayroll(e.target.value)} />
           <button className="btn primary" onClick={onRunPayroll10} disabled={state.loading}>Execute run_payroll_10</button>
         </article>
 
         <article className="card">
           <h3>Issue Support Proof</h3>
-          <input value={merchant} readOnly />
-          <input placeholder="Verifier address (aleo1...)" value={proofVerifier} onChange={(e) => setProofVerifier(e.target.value)} />
-          <input placeholder="Proof code (field int)" value={proofCode} onChange={(e) => setProofCode(e.target.value)} />
-          <input placeholder="Fee (microcredits)" value={feeProof} onChange={(e) => setFeeProof(e.target.value)} />
+          <InputField label="Merchant (wallet)" value={merchant} readOnly />
+          <AddressField label="Verifier" value={proofVerifier} onChange={(e) => setProofVerifier(e.target.value)} />
+          <InputField label="Proof code (field int)" value={proofCode} onChange={(e) => setProofCode(e.target.value)} />
+          <FeeField value={feeProof} onChange={(e) => setFeeProof(e.target.value)} />
           <button className="btn primary" onClick={onIssueProof} disabled={state.loading}>Execute issue_support_proof</button>
         </article>
       </div>
@@ -216,12 +255,12 @@ export default function Dashboard() {
           ))}
         </div>
         <div className="grid" style={{ gridTemplateColumns: '1fr 1fr 1fr', marginTop: 10 }}>
-          <input value={merchant} readOnly />
-          <input placeholder="Payer address" value={railPayer} onChange={(e) => setRailPayer(e.target.value)} />
-          <input placeholder={`Amount (${railMap[rail].suffix})`} value={railAmount} onChange={(e) => setRailAmount(e.target.value)} />
+          <InputField label="Merchant" value={merchant} readOnly />
+          <AddressField label="Payer" value={railPayer} onChange={(e) => setRailPayer(e.target.value)} />
+          <InputField label={`Amount (${railMap[rail].suffix})`} value={railAmount} onChange={(e) => setRailAmount(e.target.value)} />
         </div>
         <div className="row" style={{ marginTop: 10 }}>
-          <input style={{ maxWidth: 240 }} placeholder="Fee (microcredits)" value={feeRail} onChange={(e) => setFeeRail(e.target.value)} />
+          <FeeField value={feeRail} onChange={(e) => setFeeRail(e.target.value)} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <input type="checkbox" checked={privateFee} onChange={(e) => setPrivateFee(e.target.checked)} /> private fee
           </label>
@@ -237,12 +276,12 @@ export default function Dashboard() {
         {state.error && <p style={{ color: '#ff9fb0' }}>{state.error}</p>}
       </article>
 
-      <article className="card" id="contracts" style={{ marginTop: 14 }}>
-        <h3>Deployed Contracts</h3>
-        {deployed.map(([name, tx]) => (
-          <div key={name} className="tx-row">
-            <strong>{name}</strong>
-            <a href={explorerTxUrl(tx)} target="_blank" rel="noreferrer">{tx}</a>
+      <article className="card" style={{ marginTop: 14 }}>
+        <h3>Recent Transactions (local)</h3>
+        {history.length === 0 ? <small>No history yet</small> : history.map((h, idx) => (
+          <div key={`${h.at}-${idx}`} className="tx-row">
+            <strong>{h.action} • {h.status}</strong>
+            {h.tx ? <a href={explorerTxUrl(h.tx)} target="_blank" rel="noreferrer">{h.tx}</a> : <small>{new Date(h.at).toLocaleString()}</small>}
           </div>
         ))}
       </article>
