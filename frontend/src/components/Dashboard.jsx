@@ -43,7 +43,7 @@ export default function Dashboard() {
 
   const [state, setState] = useState({ loading: false, tempTx: '', finalTx: '', status: '', error: '' });
   const [toast, setToast] = useState({ type: 'info', message: '' });
-  const { history, append: appendHistory, refreshStatuses } = useTxHistory();
+  const { history, append: appendHistory, refreshStatuses, hasPending } = useTxHistory();
 
   const netLabel = String(network || '').toLowerCase();
   const networkMismatch = connected && netLabel && !netLabel.includes(targetNetwork);
@@ -259,6 +259,7 @@ export default function Dashboard() {
         {state.error && <p style={{ color: '#ff9fb0' }}>{state.error}</p>}
       </article>
 
+      {hasPending && <small>Auto-refresh active for pending transactions...</small>}
       <TxHistoryPanel history={history} onRefresh={refreshStatuses} />
     </section>
   );
