@@ -6,6 +6,8 @@ import { config } from '../config';
 import Toast from './Toast';
 import TxHistoryPanel from './TxHistoryPanel';
 import EvidencePanel from './EvidencePanel';
+import JudgeModePanel from './JudgeModePanel';
+import PresentationModeBar from './PresentationModeBar';
 import InputField from './forms/InputField';
 import AddressField from './forms/AddressField';
 import FeeField from './forms/FeeField';
@@ -44,6 +46,7 @@ export default function Dashboard() {
 
   const [state, setState] = useState({ loading: false, tempTx: '', finalTx: '', status: '', error: '' });
   const [toast, setToast] = useState({ type: 'info', message: '' });
+  const [presentationMode, setPresentationMode] = useState(false);
   const { history, append: appendHistory, refreshStatuses, hasPending } = useTxHistory();
 
   const netLabel = String(network || '').toLowerCase();
@@ -181,9 +184,10 @@ export default function Dashboard() {
   return (
     <section className="container section" id="dashboard">
       <Toast type={toast.type} message={toast.message} />
-      <h2>Operations Dashboard (Phase 4)</h2>
+      <h2>Operations Dashboard (Phase 8)</h2>
+      <PresentationModeBar enabled={presentationMode} onToggle={() => setPresentationMode((v) => !v)} />
 
-      <article className="card" style={{ marginBottom: 14 }}>
+      {!presentationMode && <article className="card" style={{ marginBottom: 14 }}>
         <h3>Network Guardrails</h3>
         <div className="row">
           <label className="field-inline">
@@ -197,7 +201,7 @@ export default function Dashboard() {
           <small>Wallet: {String(network || 'unknown')}</small>
           {networkMismatch && <small style={{ color: '#ff9fb0' }}>Mismatch</small>}
         </div>
-      </article>
+      </article>}
 
       <div className="grid">
         <article className="card">
@@ -263,6 +267,7 @@ export default function Dashboard() {
       {hasPending && <small>Auto-refresh active for pending transactions...</small>}
       <TxHistoryPanel history={history} onRefresh={refreshStatuses} />
       <EvidencePanel history={history} />
+      <JudgeModePanel />
     </section>
   );
 }
