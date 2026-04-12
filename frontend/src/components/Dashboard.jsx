@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useWallet } from '@provablehq/aleo-wallet-adaptor-react';
 import { explorerTxUrl } from '../services/explorer';
 import { config } from '../config';
+import Toast from './Toast';
+import { isAleoAddress, isFieldInt, isPositiveInt, parsePayrollLines } from '../utils/validation';
 
 const deployed = [
   ['zkpay_core_v2', 'at1suspe2crtsy6eg9ml9s2s3c98ggcplk57mf5vwgm2y3wewuamygqc60jxv'],
@@ -34,7 +36,6 @@ export default function Dashboard() {
   const [proofCode, setProofCode] = useState('123456');
 
   const [payrollRaw, setPayrollRaw] = useState('');
-
   const [rail, setRail] = useState('credits');
   const [railPayer, setRailPayer] = useState('');
   const [railAmount, setRailAmount] = useState('50');
@@ -46,56 +47,63 @@ export default function Dashboard() {
   const [privateFee, setPrivateFee] = useState(false);
 
   const [state, setState] = useState({ loading: false, tempTx: '', finalTx: '', status: '', error: '' });
+  const [toast, setToast] = useState({ type: 'info', message: '' });
 
-  function nowU32() {
-    return `${Math.floor(Date.now() / 1000)}u32`;
+  function nowU32() { return `${Math.floor(Date.now() / 1000)}u32`; }
+  function randomField() { return `${Math.floor(Math.random() * 10 ** 9)}field`; }
+  function setError(msg) { setState((s) => ({ ...s, error: msg })); setToast({ type: 'error', message: msg }); }
+  function setSuccess(msg) { setToast({ type: 'success', message: msg }); }
+
+  function validateFee(v) {
+    return isPositiveInt(v);
   }
 
-  async function runTx(options) {
-    try {
-      setState({ loading: true, tempTx: '', finalTx: '', status: 'Submitting...', error: '' });
-      const res = await executeTransaction(options);
-      const temp = res?.transactionId || '';
-      setState((s) => ({ ...s, tempTx: temp, status: 'Pending...' }));
-      if (!temp) return setState((s) => ({ ...s, loading: false, status: 'submitted' }));
-
-      let i = 0;
-      while (i < 20) {
-        const st = await transactionStatus(temp);
-        const stName = (st?.status || 'pending').toLowerCase();
-        if (stName !== 'pending') {
-          setState((s) => ({
-            ...s,
-            loading: false,
-            status: stName,
-            finalTx: st?.transactionId || '',
-            error: st?.error || ''
-          }));
-          return;
-        }
-        await new Promise((r) => setTimeout(r, 1200));
-        i += 1;
-      }
-      setState((s) => ({ ...s, loading: false, status: 'pending-timeout' }));
-    } catch (e) {
-      setState({ loading: false, tempTx: '', finalTx: '', status: 'failed', error: e?.message || 'Transaction failed' });
-    }
-  }
-
-  function randomField() {
-    return `${Math.floor(Math.random() * 10 ** 9)}field`;
-  }
-
-  function mustConnected() {
+  function validateConnected() {
     if (!connected) {
-      setState((s) => ({ ...s, error: 'Connect wallet first.' }));
+      setError('Connect wallet first.');
       return false;
     }
     return true;
   }
 
+  async function runTx(options) {
+    try {
+      setState({ loading: true, tempTx: '', finalTx: '', status: 'Submitting...', error: '' });
+      setToast({ type: 'info', message: 'Submitting transaction...' });
+      const res = await executeTransaction(options);
+      const temp = res?.transactionId || '';
+      setState((s) => ({ ...s, tempTx: temp, status: 'Pending...' }));
+      if (!temp) {
+        setState((s) => ({ ...s, loading: false, status: 'submitted' }));
+        return;
+      }
+
+      for (let i = 0; i < 20; i += 1) {
+        const st = await transactionStatus(temp);
+        const stName = (st?.status || 'pending').toLowerCase();
+        if (stName !== 'pending') {
+          const finalTx = st?.transactionId || '';
+          setState((s) => ({ ...s, loading: false, status: stName, finalTx, error: st?.error || '' }));
+          if (stName === 'accepted') setSuccess('Transaction accepted ✅');
+          else setError(st?.error || `Transaction ${stName}`);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+      setState((s) => ({ ...s, loading: false, status: 'pending-timeout' }));
+      setToast({ type: 'info', message: 'Still pending. Check again in explorer.' });
+    } catch (e) {
+      setState({ loading: false, tempTx: '', finalTx: '', status: 'failed', error: e?.message || 'Transaction failed' });
+      setError(e?.message || 'Transaction failed');
+    }
+  }
+
   async function onCreateInvoice() {
-    if (!mustConnected()) return;
+    if (!validateConnected()) return;
+    if (!isAleoAddress(payer)) return setError('Invalid payer address');
+    if (!isPositiveInt(amount) || !isPositiveInt(dueAt)) return setError('Amount and due time must be positive integers');
+    if (!validateFee(feeCreate)) return setError('Invalid create fee');
+
     await runTx({
       program: config.programs.core,
       function: 'create_invoice',
@@ -106,7 +114,11 @@ export default function Dashboard() {
   }
 
   async function onIssueProof() {
-    if (!mustConnected()) return;
+    if (!validateConnected()) return;
+    if (!isAleoAddress(proofVerifier)) return setError('Invalid verifier address');
+    if (!isFieldInt(proofCode)) return setError('Proof code must be integer field');
+    if (!validateFee(feeProof)) return setError('Invalid proof fee');
+
     await runTx({
       program: config.programs.core,
       function: 'issue_support_proof',
@@ -117,35 +129,36 @@ export default function Dashboard() {
   }
 
   async function onRunPayroll10() {
-    if (!mustConnected()) return;
-    const lines = payrollRaw
-      .split('\n')
-      .map((x) => x.trim())
-      .filter(Boolean)
-      .slice(0, 10)
-      .map((l) => {
-        const [employee, amt] = l.split(',').map((p) => p.trim());
-        return `{ employee: ${employee}, amount: ${amt}u64 }`;
-      });
+    if (!validateConnected()) return;
+    if (!validateFee(feePayroll)) return setError('Invalid payroll fee');
 
-    if (lines.length !== 10) {
-      setState((s) => ({ ...s, error: 'Provide exactly 10 payroll lines as: address,amount' }));
-      return;
+    const lines = parsePayrollLines(payrollRaw);
+    if (lines.length !== 10) return setError('Provide exactly 10 payroll lines as: address,amount');
+    if (lines.some((x) => !isAleoAddress(x.employee) || !isPositiveInt(x.amount))) {
+      return setError('Each payroll line must be valid: aleo1...,amount');
     }
 
     await runTx({
       program: config.programs.core,
       function: 'run_payroll_10',
-      inputs: [randomField(), merchant, nowU32(), ...lines],
+      inputs: [
+        randomField(),
+        merchant,
+        nowU32(),
+        ...lines.map((x) => `{ employee: ${x.employee}, amount: ${x.amount}u64 }`)
+      ],
       fee: Number(feePayroll),
       privateFee
     });
   }
 
   async function onSettleRail() {
-    if (!mustConnected()) return;
+    if (!validateConnected()) return;
     const selected = railMap[rail];
     if (!selected) return;
+    if (!isAleoAddress(railPayer)) return setError('Invalid rail payer address');
+    if (!isPositiveInt(railAmount)) return setError('Rail amount must be positive integer');
+    if (!validateFee(feeRail)) return setError('Invalid rail fee');
 
     await runTx({
       program: selected.program,
@@ -158,7 +171,9 @@ export default function Dashboard() {
 
   return (
     <section className="container section" id="dashboard">
-      <h2>Operations Dashboard (Phase 2 Wired)</h2>
+      <Toast type={toast.type} message={toast.message} />
+      <h2>Operations Dashboard (Phase 3)</h2>
+
       <div className="grid">
         <article className="card">
           <h3>Create Invoice</h3>
@@ -210,9 +225,7 @@ export default function Dashboard() {
           <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <input type="checkbox" checked={privateFee} onChange={(e) => setPrivateFee(e.target.checked)} /> private fee
           </label>
-          <button className="btn primary" onClick={onSettleRail} disabled={state.loading}>
-            Execute {railMap[rail].fn}
-          </button>
+          <button className="btn primary" onClick={onSettleRail} disabled={state.loading}>Execute {railMap[rail].fn}</button>
         </div>
       </article>
 
@@ -220,9 +233,7 @@ export default function Dashboard() {
         <h3>Transaction Status</h3>
         <small>Status: {state.status || 'idle'}</small><br />
         {state.tempTx && <small>Temp TX: {state.tempTx}</small>}<br />
-        {state.finalTx && (
-          <a href={explorerTxUrl(state.finalTx)} target="_blank" rel="noreferrer">Final TX: {state.finalTx}</a>
-        )}
+        {state.finalTx && <a href={explorerTxUrl(state.finalTx)} target="_blank" rel="noreferrer">Final TX: {state.finalTx}</a>}
         {state.error && <p style={{ color: '#ff9fb0' }}>{state.error}</p>}
       </article>
 
