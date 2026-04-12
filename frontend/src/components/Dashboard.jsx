@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useWallet } from '@provablehq/aleo-wallet-adaptor-react';
 import { Network } from '@provablehq/aleo-types';
 import { explorerTxUrl } from '../services/explorer';
-import { config } from '../config';
+import { config, configIssues } from '../config';
 import Toast from './Toast';
 import TxHistoryPanel from './TxHistoryPanel';
 import EvidencePanel from './EvidencePanel';
@@ -190,6 +190,12 @@ export default function Dashboard() {
       <h2>Operations Dashboard (Phase 9)</h2>
       <PresentationModeBar enabled={presentationMode} onToggle={() => setPresentationMode((v) => !v)} />
 
+      {configIssues.length > 0 && (
+        <article className="card" style={{ marginBottom: 14, borderColor: '#ff9fb0' }}>
+          <h3>Config Warnings</h3>
+          {configIssues.map((x) => <p key={x} style={{ color: '#ff9fb0', margin: '6px 0' }}>{x}</p>)}
+        </article>
+      )}
       {!presentationMode && <article className="card" style={{ marginBottom: 14 }}>
         <h3>Network Guardrails</h3>
         <div className="row">
